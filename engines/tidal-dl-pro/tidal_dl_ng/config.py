@@ -128,6 +128,9 @@ class Tidal(BaseConfig, metaclass=SingletonMeta):
         if settings:
             self.settings = settings
 
+        if not hasattr(self, "session"):
+            self._reset_session()
+
         if not self.is_atmos_session:
             self.session.audio_quality = tidalapi.Quality(self.settings.data.quality_audio)
         self.session.video_quality = tidalapi.VideoQuality.high
@@ -265,10 +268,28 @@ class Tidal(BaseConfig, metaclass=SingletonMeta):
 
         return result
 
-    def logout(self):
+    def _reset_session(self) -> None:
+        """Rebuild the OAuth session for an unauthenticated state.
+
+        ``Tidal`` is a singleton, so deleting ``session`` on logout would leave
+        the cached instance without one and make later ``reload_tidal_clients()``
+        calls fail in ``settings_apply()``.
+        """
+        tidal_config: tidalapi.Config = tidalapi.Config(item_limit=10000)
+        self.session = tidalapi.Session(tidal_config)
+        self.session.config.client_id = self.original_client_id
+        self.session.config.client_secret = self.original_client_secret
+        self.is_atmos_session = False
+
+    def logout(self) -> bool:
+        """Clear persisted credentials and rebuild an unauthenticated session."""
         Path(self.file_path).unlink(missing_ok=True)
         self.token_from_storage = False
-        del self.session
+        self.data = self.cls_model()
+        self._reset_session()
+
+        if hasattr(self, "settings"):
+            self.settings_apply()
 
         return True
 
