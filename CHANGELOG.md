@@ -1,3 +1,12 @@
+# v2.2.1
+
+Security and reliability release.
+
+- Cleared all 75 open Dependabot alerts: removed the unused Pillow dev dependency, bumped urllib3, certifi, virtualenv, filelock, pylint, and black, and repaired `poetry.lock` (requests-cache was missing from it).
+- Fixed Tidal login after logout: the singleton session is rebuilt instead of deleted, so `/api/auth/logout` and subsequent logins no longer return 500.
+- Added regression tests for HTTP retry/streaming, requests-cache, certifi TLS, and the Tidal logout/reload cycle.
+- CI: moved GitHub Actions to their Node 24 releases, removed the invalid `setup-qemu` `version` input, pinned runners to `ubuntu-24.04`, added least-privilege workflow permissions, and dropped `linux/arm/v7` from the development image.
+
 # v2.2.0
 
 Lossless and hi-res downloads use TIDAL's v2 track-manifest API, and both engine codebases live in this repo.

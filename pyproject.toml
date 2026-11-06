@@ -1,7 +1,7 @@
 [project]
 name = "tidal-dl-ng"
 authors = [{ name = "test", email = "<sample@gmail.com>" }]
-version = "2.2.0"
+version = "2.2.1"
 description = "Tidal DL Pro — TIDAL media downloader (web UI and CLI)."
 readme = "README.md"
 license = "AGPL-3.0-only"
