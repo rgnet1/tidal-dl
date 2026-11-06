@@ -5,9 +5,7 @@ from tiddl.core.api.models import TrackQuality
 log = getLogger(__name__)
 
 
-def get_existing_track_filename(
-    track_quality: TrackQuality, download_quality: TrackQuality, file_name: Path
-) -> Path:
+def get_existing_track_filename(track_quality: TrackQuality, download_quality: TrackQuality, file_name: Path) -> Path:
     """
     Predict track extension.
     """

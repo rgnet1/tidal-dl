@@ -68,9 +68,7 @@ class TidalAPI:
             expire_after=3600,
         )
 
-    def get_album_items(
-        self, album_id: ID, limit: int = Limits.ALBUM_ITEMS, offset: int = 0
-    ):
+    def get_album_items(self, album_id: ID, limit: int = Limits.ALBUM_ITEMS, offset: int = 0):
         return self.client.fetch(
             AlbumItems,
             f"albums/{album_id}/items",
@@ -82,9 +80,7 @@ class TidalAPI:
             expire_after=3600,
         )
 
-    def get_album_items_credits(
-        self, album_id: ID, limit: int = Limits.ALBUM_ITEMS, offset: int = 0
-    ):
+    def get_album_items_credits(self, album_id: ID, limit: int = Limits.ALBUM_ITEMS, offset: int = 0):
         return self.client.fetch(
             AlbumItemsCredits,
             f"albums/{album_id}/items/credits",
@@ -181,9 +177,7 @@ class TidalAPI:
             expire_after=EXPIRE_IMMEDIATELY,
         )
 
-    def get_playlist_items(
-        self, playlist_uuid: str, limit: int = Limits.PLAYLIST_ITEMS, offset: int = 0
-    ):
+    def get_playlist_items(self, playlist_uuid: str, limit: int = Limits.PLAYLIST_ITEMS, offset: int = 0):
         return self.client.fetch(
             PlaylistItems,
             f"playlists/{playlist_uuid}/items",

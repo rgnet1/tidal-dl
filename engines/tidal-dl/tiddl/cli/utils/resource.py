@@ -3,7 +3,6 @@ from urllib.parse import urlparse
 
 from typing import Literal, get_args
 
-
 ResourceTypeLiteral = Literal["track", "video", "album", "playlist", "artist", "mix"]
 
 
@@ -27,9 +26,7 @@ class TidalResource(BaseModel):
 
         segments = [seg for seg in urlparse(string).path.split("/") if seg]
 
-        resource_type = next(
-            (seg for seg in segments if seg in get_args(ResourceTypeLiteral)), None
-        )
+        resource_type = next((seg for seg in segments if seg in get_args(ResourceTypeLiteral)), None)
 
         if not resource_type:
             raise ValueError(f"Invalid resource type: {resource_type}")

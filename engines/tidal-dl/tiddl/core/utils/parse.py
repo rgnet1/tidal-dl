@@ -18,9 +18,7 @@ def parse_manifest_XML(xml_content: str):
 
     tree = fromstring(xml_content)
 
-    representationElement = tree.find(
-        f"{NS}Period/{NS}AdaptationSet/{NS}Representation"
-    )
+    representationElement = tree.find(f"{NS}Period/{NS}AdaptationSet/{NS}Representation")
     if representationElement is None:
         raise ValueError("Representation element not found")
 

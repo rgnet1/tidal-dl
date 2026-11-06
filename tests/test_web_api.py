@@ -74,9 +74,7 @@ class TestAuthentication:
         assert body["login_url"] == "https://tidal.com/login/example"
         assert body["expires_in"] == 300
 
-    def test_login_when_already_authenticated(
-        self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]
-    ) -> None:
+    def test_login_when_already_authenticated(self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]) -> None:
         client, fake_tdlng, _, _ = web_client
         fake_tdlng.authenticated = True
         response = client.post("/api/auth/login")
@@ -163,9 +161,7 @@ class TestLibrary:
     def test_library_items_success(self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]) -> None:
         client, fake_tdlng, _, _ = web_client
         fake_tdlng.authenticated = True
-        fake_tdlng.library_items_response = {
-            "items": [{"id": "t-1", "title": "Song One", "type": "Track"}]
-        }
+        fake_tdlng.library_items_response = {"items": [{"id": "t-1", "title": "Song One", "type": "Track"}]}
         response = client.get("/api/library/items/pl-1")
         assert response.status_code == 200
         assert response.json()["items"][0]["title"] == "Song One"

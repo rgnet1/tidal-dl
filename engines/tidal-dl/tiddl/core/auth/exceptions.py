@@ -12,6 +12,4 @@ class AuthClientError(Exception):
         self.error_description = error_description
 
     def __str__(self):
-        return (
-            f"{self.error}, {self.error_description}, {self.status}/{self.sub_status}"
-        )
+        return f"{self.error}, {self.error_description}, {self.status}/{self.sub_status}"

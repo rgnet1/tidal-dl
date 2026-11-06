@@ -42,9 +42,7 @@ class TidalClient:
     ) -> None:
         self.on_token_expiry = on_token_expiry
         self.debug_path = debug_path
-        self.session = CachedSession(
-            cache_name=cache_name, always_revalidate=omit_cache
-        )
+        self.session = CachedSession(cache_name=cache_name, always_revalidate=omit_cache)
         self.session.headers = {
             "Authorization": f"Bearer {token}",
             "Accept": "application/json",
@@ -77,9 +75,7 @@ class TidalClient:
         and parse it into the given Pydantic model.
         """
 
-        res = self.session.get(
-            f"{API_URL}/{endpoint}", params=params, expire_after=expire_after
-        )
+        res = self.session.get(f"{API_URL}/{endpoint}", params=params, expire_after=expire_after)
 
         if res.status_code == 401 and self.on_token_expiry:
             token = self.on_token_expiry()

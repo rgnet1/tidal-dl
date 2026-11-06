@@ -19,9 +19,7 @@ class ContextObject:
     api_omit_cache: bool
     debug_path: Path | None
 
-    def __init__(
-        self, api_omit_cache: bool, debug_path: Path | None, console: Console
-    ) -> None:
+    def __init__(self, api_omit_cache: bool, debug_path: Path | None, console: Console) -> None:
         self.console = console
         self.resources = []
         self.auth_api = AuthAPI()

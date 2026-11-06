@@ -117,12 +117,8 @@ def generate_template_data(
 
     item_template = None
     if item:
-        main_artists = sorted(
-            [a.name for a in (item.artists or []) if a.type == "MAIN"]
-        )
-        featured_artists = sorted(
-            [a.name for a in (item.artists or []) if a.type == "FEATURED"]
-        )
+        main_artists = sorted([a.name for a in item.artists or [] if a.type == "MAIN"])
+        featured_artists = sorted([a.name for a in item.artists or [] if a.type == "FEATURED"])
 
         if isinstance(item, Track):
             version = item.version or ""
@@ -162,14 +158,10 @@ def generate_template_data(
             id=album.id,
             title=album.title,
             artist=album.artist.name if album.artist else "",
-            artists=", ".join(
-                a.name for a in (album.artists or []) if a.type == "MAIN"
-            ),
+            artists=", ".join(a.name for a in album.artists or [] if a.type == "MAIN"),
             date=album.releaseDate or datetime.min,
             explicit=Explicit(getattr(album, "explicit", None)),
-            master=UserFormat(
-                "HIRES_LOSSLESS" in album.mediaMetadata.tags and quality == "MAX"
-            ),
+            master=UserFormat("HIRES_LOSSLESS" in album.mediaMetadata.tags and quality == "MAX"),
             release=album.type,
         )
 

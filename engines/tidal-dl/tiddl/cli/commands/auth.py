@@ -10,9 +10,7 @@ from typing_extensions import Annotated
 
 console = Console()
 
-auth_command = typer.Typer(
-    name="auth", help="Manage Tidal authentication.", no_args_is_help=True
-)
+auth_command = typer.Typer(name="auth", help="Manage Tidal authentication.", no_args_is_help=True)
 
 
 # TODO add context and load auth data from ctx
@@ -20,9 +18,7 @@ auth_command = typer.Typer(
 def login(
     NO_BROWSER: Annotated[
         bool,
-        typer.Option(
-            "--no-browser", "-n", help="Do not open browser."
-        ),
+        typer.Option("--no-browser", "-n", help="Do not open browser."),
     ] = False,
 ):
     loaded_auth_data = load_auth_data()
@@ -66,15 +62,11 @@ def login(
                 if e.error == "authorization_pending":
                     time_left = auth_end_at - time()
                     minutes, seconds = time_left // 60, int(time_left % 60)
-                    status.update(
-                        f"{status_text} time left: {minutes:.0f}:{seconds:02d}"
-                    )
+                    status.update(f"{status_text} time left: {minutes:.0f}:{seconds:02d}")
                     continue
 
                 if e.error == "expired_token":
-                    status.console.print(
-                        "\n[bold red]Time for authentication has expired."
-                    )
+                    status.console.print("\n[bold red]Time for authentication has expired.")
                     break
 
 
@@ -120,9 +112,7 @@ def logout(
 def refresh(
     FORCE: Annotated[
         bool,
-        typer.Option(
-            "--force", "-f", help="Refresh token even when it is still valid."
-        ),
+        typer.Option("--force", "-f", help="Refresh token even when it is still valid."),
     ] = False,
     EARLY_EXPIRE_TIME: Annotated[
         int,
@@ -145,9 +135,7 @@ def refresh(
         remaining = expiry_time - datetime.now()
         hours, remainder = divmod(remaining.seconds, 3600)
         minutes, _ = divmod(remainder, 60)
-        console.print(
-            f"[green]Auth token expires in {remaining.days}d {hours}h {minutes}m"
-        )
+        console.print(f"[green]Auth token expires in {remaining.days}d {hours}h {minutes}m")
         return
 
     auth_api = AuthAPI()

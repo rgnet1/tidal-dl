@@ -20,9 +20,7 @@ class Cover:
 
         formatted_uid = uid.replace("-", "/")
 
-        self.url = (
-            f"https://resources.tidal.com/images/{formatted_uid}/{size}x{size}.jpg"
-        )
+        self.url = f"https://resources.tidal.com/images/{formatted_uid}/{size}x{size}.jpg"
 
         self.data = None
 

@@ -50,9 +50,7 @@ def callback(
     else:
         debug_path = None
 
-    ctx.obj = ContextObject(
-        api_omit_cache=OMIT_CACHE, console=Console(), debug_path=debug_path
-    )
+    ctx.obj = ContextObject(api_omit_cache=OMIT_CACHE, console=Console(), debug_path=debug_path)
 
     if not is_ffmpeg_installed:
         ctx.obj.console.print(

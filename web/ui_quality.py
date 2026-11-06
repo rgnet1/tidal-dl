@@ -18,7 +18,7 @@ def quality_badge_for_catalog_track(
     Uses catalog ``mediaMetadata.tags`` (and ``audioQuality`` as a fallback),
     not what a specific playback client will stream.
     """
-    norm = {_norm_tag(x) for x in (tags or [])}
+    norm = {_norm_tag(x) for x in tags or []}
     aq = (str(audio_quality).strip().upper() if audio_quality else "") or ""
 
     if "HIRES_LOSSLESS" in norm or "HI_RES_LOSSLESS" in norm:

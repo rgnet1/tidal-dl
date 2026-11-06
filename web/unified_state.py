@@ -202,7 +202,9 @@ def _tiddl_template_to_tidal_template(s: str) -> str:
     return out
 
 
-def from_tidal_json(settings_obj: dict[str, Any], token_obj: dict[str, Any] | None) -> tuple[UnifiedSettings, UnifiedAuth]:
+def from_tidal_json(
+    settings_obj: dict[str, Any], token_obj: dict[str, Any] | None
+) -> tuple[UnifiedSettings, UnifiedAuth]:
     """Build unified models from tidal-dl-ng JSON dicts (already decoded)."""
     s = UnifiedSettings()
     if settings_obj:

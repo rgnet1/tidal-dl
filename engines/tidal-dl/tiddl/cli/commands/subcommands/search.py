@@ -59,11 +59,7 @@ def search(
         top_hit_type = top_hit.type.rstrip("S").lower()  # "ARTISTS" -> "artist"
         if top_hit_type in resource_types:
             if pick_top_hit:
-                ctx.obj.resources.append(
-                    TidalResource.from_string(
-                        f"{top_hit_type}/{_display_id(top_hit.value)}"
-                    )
-                )
+                ctx.obj.resources.append(TidalResource.from_string(f"{top_hit_type}/{_display_id(top_hit.value)}"))
                 ctx.obj.console.print(
                     f"[green]Automatically added top hit: {top_hit.type.title()} '{_display_name(top_hit.value)}'"
                 )
@@ -88,8 +84,7 @@ def search(
     for resource_type, items in type_to_items.items():
         if resource_type in resource_types:
             results_to_display.extend(
-                (resource_type.title(), _display_name(item), _display_id(item))
-                for item in items[:number_top_results]
+                (resource_type.title(), _display_name(item), _display_id(item)) for item in items[:number_top_results]
             )
 
     for i, (resource_type, name, id) in enumerate(results_to_display, start=1):
@@ -112,9 +107,7 @@ def search(
 
         selected_resource = results_to_display[int(num) - 1]
         resource_type, name, id = selected_resource
-        ctx.obj.resources.append(
-            TidalResource.from_string(f"{resource_type.lower()}/{id}")
-        )
+        ctx.obj.resources.append(TidalResource.from_string(f"{resource_type.lower()}/{id}"))
         ctx.obj.console.print(f"[green]Added {resource_type} '{name}' to your list")
 
 

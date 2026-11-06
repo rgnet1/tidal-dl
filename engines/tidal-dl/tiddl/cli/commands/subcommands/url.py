@@ -4,7 +4,6 @@ from typing_extensions import Annotated
 from tiddl.cli.ctx import Context
 from tiddl.cli.utils.resource import TidalResource
 
-
 url_subcommand = typer.Typer()
 
 
@@ -13,9 +12,7 @@ url_subcommand = typer.Typer()
 )
 def url(
     ctx: Context,
-    urls: Annotated[
-        list[TidalResource], typer.Argument(parser=TidalResource.from_string)
-    ],
+    urls: Annotated[list[TidalResource], typer.Argument(parser=TidalResource.from_string)],
 ):
     """
     Get Tidal URLs.

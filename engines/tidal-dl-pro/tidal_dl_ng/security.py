@@ -194,22 +194,32 @@ def sanitize_log_message(message: str) -> str:
         The sanitized message.
     """
     # Redact OAuth tokens (typically 12-500 char alphanumeric strings)
-    message = re.sub(r"(access[_-]?token[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9._-]+)", r"\1[REDACTED]", message,
-                     flags=re.IGNORECASE)
-    message = re.sub(r"(refresh[_-]?token[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9._-]+)", r"\1[REDACTED]", message,
-                     flags=re.IGNORECASE)
-    message = re.sub(r"(token[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9._-]{10,})", r"\1[REDACTED]", message,
-                     flags=re.IGNORECASE)
+    message = re.sub(
+        r"(access[_-]?token[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9._-]+)", r"\1[REDACTED]", message, flags=re.IGNORECASE
+    )
+    message = re.sub(
+        r"(refresh[_-]?token[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9._-]+)", r"\1[REDACTED]", message, flags=re.IGNORECASE
+    )
+    message = re.sub(
+        r"(token[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9._-]{10,})", r"\1[REDACTED]", message, flags=re.IGNORECASE
+    )
     # Redact API keys/secrets
-    message = re.sub(r"(secret[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9+/=_-]+)", r"\1[REDACTED]", message,
-                     flags=re.IGNORECASE)
-    message = re.sub(r"(api[_-]?key[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9+/=_-]+)", r"\1[REDACTED]", message,
-                     flags=re.IGNORECASE)
-    message = re.sub(r"(client[_-]?secret[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9+/=_-]+)", r"\1[REDACTED]", message,
-                     flags=re.IGNORECASE)
+    message = re.sub(
+        r"(secret[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9+/=_-]+)", r"\1[REDACTED]", message, flags=re.IGNORECASE
+    )
+    message = re.sub(
+        r"(api[_-]?key[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9+/=_-]+)", r"\1[REDACTED]", message, flags=re.IGNORECASE
+    )
+    message = re.sub(
+        r"(client[_-]?secret[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9+/=_-]+)", r"\1[REDACTED]", message, flags=re.IGNORECASE
+    )
     # Redact Authorization headers
-    message = re.sub(r"(Authorization[\"']?\s*[:=]\s*[\"']?(Bearer|Basic)\s+)[A-Za-z0-9+/=_-]+",
-                     r"\1[REDACTED]", message, flags=re.IGNORECASE)
+    message = re.sub(
+        r"(Authorization[\"']?\s*[:=]\s*[\"']?(Bearer|Basic)\s+)[A-Za-z0-9+/=_-]+",
+        r"\1[REDACTED]",
+        message,
+        flags=re.IGNORECASE,
+    )
     return message
 
 
@@ -227,8 +237,7 @@ def get_web_api_key() -> str:
     if not key:
         key = secrets.token_urlsafe(32)
         logger.info(
-            "No WEB API key configured. Generated ephemeral key: %s. "
-            "Set %s to persist a key.",
+            "No WEB API key configured. Generated ephemeral key: %s. " "Set %s to persist a key.",
             key,
             ENV_WEB_API_KEY,
         )
