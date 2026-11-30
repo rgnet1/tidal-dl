@@ -132,7 +132,19 @@ Starts background processing of **all** `waiting` items (respects concurrency fr
 **Body:** full settings payload matching **`SettingsPayload`** in `web/main.py` (same keys as `GET` response; audio quality enum strings `LOW` | `HIGH` | `LOSSLESS` | `HI_RES_LOSSLESS`; video `360` | `480` | `720` | `1080`).
 
 **200** — `{ "saved": true }`  
-**400** — invalid quality values
+**400** — invalid quality values or engine name
+
+### `PATCH /api/settings`
+
+Changes only the keys sent; every other setting is left as it is. Use it to change one value without reading the whole object first.
+
+**Body:** one or more keys from the `GET` response, e.g. `{"quality_audio": "LOSSLESS"}`. Text values are converted to the setting's type (`"false"` → `false`, `"3"` → `3`).
+
+**200** — all settings after the change (same shape as `GET`)  
+**400** — empty body, or invalid quality or engine value  
+**422** — unknown key, or a value that cannot be converted
+
+CLI equivalent: `tidal-dl-ng remote set quality_audio LOSSLESS`; read with `tidal-dl-ng remote get [key]`.
 
 ### `GET /`
 

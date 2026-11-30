@@ -39,9 +39,19 @@ from tidal_dl_ng.remote import (
     ENV_SERVER,
     RemoteDownloadError,
     check_server,
+    get_settings,
     load_saved_server,
     save_server,
     send_url,
+    update_settings,
+)
+from tidal_dl_ng.self_update import (
+    UpdateError,
+    fetch_release,
+    format_version,
+    install,
+    installed_version,
+    is_source_checkout,
 )
 
 app = typer.Typer(
@@ -55,7 +65,21 @@ app_dl_fav = typer.Typer(
     help="Download from a favorites collection.",
 )
 
+app_remote = typer.Typer(
+    context_settings={"help_option_names": ["-h", "--help"]},
+    add_completion=False,
+    no_args_is_help=True,
+    help="Read or change the download settings of the Tidal DL Pro server (the ones in its web UI).",
+)
+
 app.add_typer(app_dl_fav, name="dl_fav")
+app.add_typer(app_remote, name="remote")
+
+OPTION_SERVER = typer.Option(
+    "--server",
+    envvar=ENV_SERVER,
+    help="Tidal DL Pro server. Defaults to the one saved by `tidal-dl-ng setup`.",
+)
 
 
 def version_callback(value: bool):
@@ -382,6 +406,137 @@ def setup(
         "logged in to TIDAL" if status.get("authenticated") else "NOT logged in to TIDAL (log in from the web UI)"
     )
     print(f"Server is reachable and {login_state}.")
+
+
+def _format_setting(value: object) -> str:
+    """Show a setting value the way ``remote set`` accepts it.
+
+    Args:
+        value (object): Setting value.
+
+    Returns:
+        str: ``true``/``false`` for booleans, else the value as text.
+    """
+    if isinstance(value, bool):
+        return "true" if value else "false"
+
+    return str(value)
+
+
+@app_remote.command(name="get", help="Show all server settings, or the value of one.")
+def remote_get(
+    key: Annotated[str | None, typer.Argument(help="Setting name, e.g. quality_audio. All when omitted.")] = None,
+    server: Annotated[str | None, OPTION_SERVER] = None,
+) -> None:
+    """Print the server's settings, or one value.
+
+    Args:
+        key (str | None, optional): Setting to print. Defaults to None (all, one ``key = value`` per line).
+        server (str | None, optional): Server base URL. Defaults to None.
+
+    Raises:
+        typer.Exit: With code 1 when the server is unreachable or the key does not exist.
+    """
+    try:
+        current = get_settings(server)
+    except RemoteDownloadError as e:
+        print(f"Error: {e}", file=sys.stderr)
+
+        raise typer.Exit(code=1) from e
+
+    if key is None:
+        for name, value in current.items():
+            print(f"{name} = {_format_setting(value)}")
+
+        return
+
+    if key not in current:
+        print(f"Error: unknown setting {key!r}. Known: {', '.join(current)}", file=sys.stderr)
+
+        raise typer.Exit(code=1)
+
+    print(_format_setting(current[key]))
+
+
+@app_remote.command(name="set", help="Change one server setting, e.g. `remote set quality_audio LOSSLESS`.")
+def remote_set(
+    key: Annotated[str, typer.Argument(help="Setting name; see `tidal-dl-ng remote get`.")],
+    value: Annotated[str, typer.Argument(help="New value. Booleans: true/false. Numbers: 3.")],
+    server: Annotated[str | None, OPTION_SERVER] = None,
+) -> None:
+    """Change one setting on the server; the others are left as they are.
+
+    Args:
+        key (str): Setting name.
+        value (str): New value; the server converts it to the setting's type.
+        server (str | None, optional): Server base URL. Defaults to None.
+
+    Raises:
+        typer.Exit: With code 1 when the server is unreachable or rejects the key or value.
+    """
+    try:
+        updated = update_settings({key: value}, server)
+    except RemoteDownloadError as e:
+        print(f"Error: {e}", file=sys.stderr)
+
+        raise typer.Exit(code=1) from e
+
+    print(f"{key} = {_format_setting(updated.get(key, value))}")
+
+
+@app.command(name="update", help="Update this CLI to the latest GitHub release (or --tag), in place.")
+def update(
+    check: Annotated[bool, typer.Option("--check", help="Only report whether an update is available.")] = False,
+    tag: Annotated[str | None, typer.Option("--tag", help="Install this release, e.g. v2.3.0.")] = None,
+    force: Annotated[bool, typer.Option("--force", help="Reinstall even when already up to date.")] = False,
+) -> None:
+    """Reinstall the CLI from the wheel attached to a GitHub release.
+
+    Args:
+        check (bool, optional): Only report. Defaults to False.
+        tag (str | None, optional): Release to install. Defaults to None (latest).
+        force (bool, optional): Reinstall even when the version is the same or older. Defaults to False.
+
+    Raises:
+        typer.Exit: Code 1 when the release cannot be read or installed, or when running from a source checkout.
+    """
+    current = installed_version()
+
+    try:
+        release = fetch_release(tag)
+    except UpdateError as e:
+        print(f"Error: {e}", file=sys.stderr)
+
+        raise typer.Exit(code=1) from e
+
+    newer = bool(release.version) and release.version > current
+    print(f"Installed: {format_version(current)}   Release {release.tag}: {format_version(release.version)}")
+
+    if check:
+        print("An update is available. Run `tidal-dl-ng update`." if newer else "Up to date.")
+
+        return
+
+    # A tag asks for that exact release, even an older one.
+    if not (newer or force or (tag and release.version != current)):
+        print("Up to date.")
+
+        return
+
+    if is_source_checkout():
+        print("Running from a source checkout; update it with `git pull` instead.", file=sys.stderr)
+
+        raise typer.Exit(code=1)
+
+    print(f"Installing {release.wheel_url}")
+    try:
+        install(release.wheel_url, reinstall=force)
+    except UpdateError as e:
+        print(f"Error: {e}", file=sys.stderr)
+
+        raise typer.Exit(code=1) from e
+
+    print(f"Updated to {release.tag}.")
 
 
 @app.command(name="cfg")

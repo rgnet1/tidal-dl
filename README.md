@@ -148,6 +148,7 @@ Interactive docs: **http://localhost:8001/docs**
 | `POST` | `/api/download/start` | Start the queue |
 | `POST` | `/api/download/url` | Queue a TIDAL URL and start downloading (`{"url": "..."}`) |
 | `GET`/`PUT` | `/api/settings` | Read or update settings |
+| `PATCH` | `/api/settings` | Change only the settings given, e.g. `{"quality_audio": "LOSSLESS"}` |
 | WebSocket | `/ws` | Live download progress |
 
 ## Command-line client
@@ -169,7 +170,7 @@ pipx install --python python3.13 https://github.com/rgnet1/tidal-dl/releases/dow
 uv tool install --python 3.13 git+https://github.com/rgnet1/tidal-dl.git
 ```
 
-Replace `v2.3.0` and `2.3.0` with the release you want. To upgrade, run the same command for the newer release with `--force` (uv) or `pipx install --force`. On a Forgejo mirror, the wheel URL has the same shape: `https://<forgejo-host>/<owner>/tidal-dl/releases/download/v2.3.0/tidal_dl_ng-2.3.0-py3-none-any.whl`.
+Replace `v2.3.0` and `2.3.0` with the release you want. Once installed, `tidal-dl-ng update` keeps it current (see below). On a Forgejo mirror, the wheel URL has the same shape: `https://<forgejo-host>/<owner>/tidal-dl/releases/download/v2.3.0/tidal_dl_ng-2.3.0-py3-none-any.whl`.
 
 Check it installed:
 
@@ -204,6 +205,31 @@ curl -X POST http://192.168.1.10:8001/api/download/url -H 'Content-Type: applica
 ```
 
 The endpoint has no authentication, so keep the server on your home network.
+
+### Change the server's settings
+
+The settings from the web UI's gear menu can be read and changed from the CLI. `set` sends only the one setting you name, so the others stay as they are.
+
+```bash
+tidal-dl-ng remote get                              # every setting, one `name = value` per line
+tidal-dl-ng remote get quality_audio                # just the value, for scripts
+tidal-dl-ng remote set quality_audio LOSSLESS
+tidal-dl-ng remote set skip_existing false
+tidal-dl-ng remote set downloads_concurrent_max 2
+tidal-dl-ng remote set path_template_track "Singles/{Artist} - {Track}"
+```
+
+Audio quality is `LOW`, `HIGH`, `LOSSLESS` or `HI_RES_LOSSLESS`. Video quality is `360`, `480`, `720` or `1080`. The engine is `tidal-dl-ng` or `tiddl`. An unknown setting or a bad value is refused with exit code 1, and nothing changes. Both commands use the same server as `--url` and take `--server` too.
+
+### Update the CLI
+
+```bash
+tidal-dl-ng update --check     # is a newer release out?
+tidal-dl-ng update             # install it in place
+tidal-dl-ng update --tag v2.3.0   # install a specific release (also downgrades)
+```
+
+`update` downloads the wheel from the latest [GitHub release](https://github.com/rgnet1/tidal-dl/releases) and reinstalls the CLI with the tool that installed it: `uv tool install --force` for uv, or the CLI's own pip for pipx and virtual environments. Add `--force` to reinstall the same version. Set `TIDAL_DL_NG_UPDATE_REPO=owner/repo` to update from a fork. A source checkout is not touched; use `git pull` there.
 
 ## Troubleshooting
 

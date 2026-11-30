@@ -133,6 +133,61 @@ def check_server(server: str) -> dict[str, object]:
     return data
 
 
+def _call_server(method: str, path: str, server: str | None, payload: dict[str, object] | None = None) -> dict:
+    """Send one JSON request to the server.
+
+    Args:
+        method (str): HTTP method.
+        path (str): API path such as ``/api/settings``.
+        server (str | None): Server base URL, or None (see ``server_base_url``).
+        payload (dict[str, object] | None, optional): JSON body. Defaults to None.
+
+    Returns:
+        dict: Decoded JSON reply.
+
+    Raises:
+        RemoteDownloadError: When the server is unreachable or answers with an error.
+    """
+    endpoint = f"{server_base_url(server)}{path}"
+
+    try:
+        with requests.request(method, endpoint, json=payload, timeout=REQUESTS_TIMEOUT_SEC) as response:
+            if response.ok:
+                return response.json()
+
+            try:
+                detail = response.json().get("detail", response.text)
+            except ValueError:
+                detail = response.text
+
+            raise RemoteDownloadError(f"Server returned {response.status_code}: {_format_detail(detail)}")
+    except requests.RequestException as e:
+        raise RemoteDownloadError(f"Could not reach {endpoint}: {e}") from e
+
+
+def _format_detail(detail: object) -> str:
+    """Turn a FastAPI error ``detail`` into one readable line.
+
+    Args:
+        detail (object): A message, or FastAPI's list of validation errors.
+
+    Returns:
+        str: The message.
+    """
+    if isinstance(detail, list):
+        parts = []
+        for error in detail:
+            if isinstance(error, dict):
+                field = ".".join(str(loc) for loc in error.get("loc", []) if loc != "body")
+                parts.append(f"{field}: {error.get('msg', error)}" if field else str(error.get("msg", error)))
+            else:
+                parts.append(str(error))
+
+        return "; ".join(parts)
+
+    return str(detail)
+
+
 def send_url(url: str, server: str | None = None) -> dict[str, str | int]:
     """Ask the server to queue a TIDAL URL and start downloading it.
 
@@ -146,18 +201,36 @@ def send_url(url: str, server: str | None = None) -> dict[str, str | int]:
     Raises:
         RemoteDownloadError: When the server is unreachable or rejects the URL.
     """
-    endpoint = f"{server_base_url(server)}/api/download/url"
+    return _call_server("POST", "/api/download/url", server, {"url": url})
 
-    try:
-        with requests.post(endpoint, json={"url": url}, timeout=REQUESTS_TIMEOUT_SEC) as response:
-            if response.ok:
-                return response.json()
 
-            try:
-                detail = response.json().get("detail", response.text)
-            except ValueError:
-                detail = response.text
+def get_settings(server: str | None = None) -> dict[str, object]:
+    """Fetch the server's download settings.
 
-            raise RemoteDownloadError(f"Server returned {response.status_code}: {detail}")
-    except requests.RequestException as e:
-        raise RemoteDownloadError(f"Could not reach {endpoint}: {e}") from e
+    Args:
+        server (str | None, optional): Server base URL. Defaults to None (see ``server_base_url``).
+
+    Returns:
+        dict[str, object]: Settings by name.
+
+    Raises:
+        RemoteDownloadError: When the server is unreachable or answers with an error.
+    """
+    return _call_server("GET", "/api/settings", server)
+
+
+def update_settings(changes: dict[str, object], server: str | None = None) -> dict[str, object]:
+    """Change only the given server settings; the others stay as they are.
+
+    Args:
+        changes (dict[str, object]): Settings to change. Text values such as ``"true"`` or ``"3"`` are
+            converted by the server to the setting's type.
+        server (str | None, optional): Server base URL. Defaults to None (see ``server_base_url``).
+
+    Returns:
+        dict[str, object]: All settings after the change.
+
+    Raises:
+        RemoteDownloadError: When the server is unreachable, or rejects a key or value.
+    """
+    return _call_server("PATCH", "/api/settings", server, changes)

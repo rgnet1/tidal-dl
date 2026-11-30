@@ -1,3 +1,12 @@
+# v2.4.0
+
+The CLI can update itself and change the server's settings.
+
+- `tidal-dl-ng update` reinstalls the CLI in place from the wheel on the latest GitHub release, using uv or pip, whichever installed it. `--check` only reports, `--tag vX.Y.Z` picks a release, and `--force` reinstalls the same version.
+- `tidal-dl-ng remote get [name]` shows the server's download settings, and `tidal-dl-ng remote set <name> <value>` changes one of them, leaving the rest untouched.
+- New `PATCH /api/settings` endpoint that changes only the keys sent and returns all settings. Unknown keys are refused (422); text values such as `"false"` or `"3"` are converted.
+- `PUT /api/settings` now refuses an unknown `active_engine` (400) instead of ignoring it. `PUT` and `PATCH` share one validation path.
+
 # v2.3.0
 
 Command-line client: send a TIDAL link to the server from any computer on your network.

@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from tidalapi import Quality
 
 from engines.base import Engine
@@ -229,6 +229,30 @@ class SettingsPayload(BaseModel):
     lyrics_file: bool
     video_download: bool
     extract_flac: bool
+    downloads_concurrent_max: int | None = None
+    active_engine: str | None = None
+    path_template_track: str | None = None
+    path_template_album: str | None = None
+    path_template_playlist: str | None = None
+    path_template_mix: str | None = None
+    path_template_video: str | None = None
+    use_single_path_template: bool | None = None
+
+
+class SettingsPatch(BaseModel):
+    """Some of the settings, for ``PATCH /api/settings``. Strings such as ``"true"`` or ``"3"`` are converted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    download_base_path: str | None = None
+    quality_audio: str | None = None
+    quality_video: str | None = None
+    skip_existing: bool | None = None
+    download_delay: bool | None = None
+    lyrics_embed: bool | None = None
+    lyrics_file: bool | None = None
+    video_download: bool | None = None
+    extract_flac: bool | None = None
     downloads_concurrent_max: int | None = None
     active_engine: str | None = None
     path_template_track: str | None = None
@@ -497,44 +521,52 @@ def settings_get():
     }
 
 
-@app.put("/api/settings")
-def settings_put(data: SettingsPayload):
-    try:
-        quality_audio = Quality(data.quality_audio)
-    except ValueError:
-        raise HTTPException(400, f"Invalid quality_audio: {data.quality_audio!r}") from None
-    try:
-        quality_video = QualityVideo(str(data.quality_video))
-    except ValueError:
-        raise HTTPException(400, f"Invalid quality_video: {data.quality_video!r}") from None
+_ENGINE_NAMES: tuple[str, ...] = ("tidal-dl-ng", "tiddl")
+_TEMPLATE_FIELDS: dict[str, str] = {
+    "path_template_track": "format_track",
+    "path_template_album": "format_album",
+    "path_template_playlist": "format_playlist",
+    "path_template_mix": "format_mix",
+    "path_template_video": "format_video",
+}
 
+
+def _apply_settings(fields: dict[str, Any]) -> None:
+    """Validate ``fields`` and write them to the unified settings; keys not given are left as they are.
+
+    Args:
+        fields (dict[str, Any]): Settings in the shape ``GET /api/settings`` returns, without None values.
+
+    Raises:
+        HTTPException: 400 when a quality or engine value is not valid.
+    """
     us = unified_state.load_settings()
     ua = unified_state.load_auth()
-    us.download_base_path = data.download_base_path
-    us.quality_audio = quality_audio.value
-    us.quality_video = quality_video.value
-    us.skip_existing = data.skip_existing
-    us.download_delay = data.download_delay
-    us.lyrics_embed = data.lyrics_embed
-    us.lyrics_file = data.lyrics_file
-    us.video_download = data.video_download
-    us.extract_flac = data.extract_flac
-    if data.downloads_concurrent_max is not None:
-        us.downloads_concurrent_max = max(1, min(5, int(data.downloads_concurrent_max)))
-    if data.active_engine is not None and data.active_engine in ("tidal-dl-ng", "tiddl"):
-        us.active_engine = data.active_engine  # type: ignore[assignment]
-    if data.path_template_track is not None:
-        us.format_track = _from_ui_template(data.path_template_track, us.format_track)
-    if data.path_template_album is not None:
-        us.format_album = _from_ui_template(data.path_template_album, us.format_album)
-    if data.path_template_playlist is not None:
-        us.format_playlist = _from_ui_template(data.path_template_playlist, us.format_playlist)
-    if data.path_template_mix is not None:
-        us.format_mix = _from_ui_template(data.path_template_mix, us.format_mix)
-    if data.path_template_video is not None:
-        us.format_video = _from_ui_template(data.path_template_video, us.format_video)
-    if data.use_single_path_template is not None:
-        us.use_single_path_template = bool(data.use_single_path_template)
+
+    for key, value in fields.items():
+        match key:
+            case "quality_audio":
+                try:
+                    us.quality_audio = Quality(value).value
+                except ValueError:
+                    raise HTTPException(400, f"Invalid quality_audio: {value!r}") from None
+            case "quality_video":
+                try:
+                    us.quality_video = QualityVideo(str(value)).value
+                except ValueError:
+                    raise HTTPException(400, f"Invalid quality_video: {value!r}") from None
+            case "downloads_concurrent_max":
+                us.downloads_concurrent_max = max(1, min(5, int(value)))
+            case "active_engine":
+                if value not in _ENGINE_NAMES:
+                    raise HTTPException(400, f"Invalid active_engine: {value!r} (use {' or '.join(_ENGINE_NAMES)})")
+                us.active_engine = value
+            case _ if key in _TEMPLATE_FIELDS:
+                attr = _TEMPLATE_FIELDS[key]
+                setattr(us, attr, _from_ui_template(value, getattr(us, attr)))
+            case _:
+                setattr(us, key, value)
+
     if us.use_single_path_template:
         us.format_album = us.format_track
         us.format_playlist = us.format_track
@@ -543,7 +575,36 @@ def settings_put(data: SettingsPayload):
 
     unified_state.mirror_to_disk(us, ua)
     _rebind_after_mirror()
+
+
+@app.put("/api/settings")
+def settings_put(data: SettingsPayload):
+    _apply_settings(data.model_dump(exclude_none=True))
     return {"saved": True}
+
+
+@app.patch("/api/settings")
+def settings_patch(data: SettingsPatch) -> dict[str, Any]:
+    """Change only the settings given, such as ``{"quality_audio": "LOSSLESS"}``.
+
+    Used by ``tidal-dl-ng remote set``. Unknown keys are rejected (422).
+
+    Args:
+        data (SettingsPatch): One or more settings.
+
+    Returns:
+        dict[str, Any]: All settings after the change, as ``GET /api/settings`` returns them.
+
+    Raises:
+        HTTPException: 400 when no setting is given or a value is not valid.
+    """
+    fields = data.model_dump(exclude_unset=True, exclude_none=True)
+    if not fields:
+        raise HTTPException(400, "No settings given")
+
+    _apply_settings(fields)
+
+    return settings_get()
 
 
 def _fail_waiting(message: str) -> None:

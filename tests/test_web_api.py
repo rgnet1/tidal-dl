@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import FakeEngine
@@ -371,6 +372,55 @@ class TestSettings:
         settings_payload["quality_audio"] = "NOT_A_REAL_QUALITY"
         response = client.put("/api/settings", json=settings_payload)
         assert response.status_code == 400
+
+    def test_settings_patch_changes_only_given_key(
+        self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any], settings_payload: dict
+    ) -> None:
+        client, *_ = web_client
+        client.put("/api/settings", json=settings_payload)
+        before = client.get("/api/settings").json()
+
+        response = client.patch("/api/settings", json={"quality_audio": "HIGH"})
+        assert response.status_code == 200
+        after = response.json()
+        assert after["quality_audio"] == "HIGH"
+        assert {k: v for k, v in after.items() if k != "quality_audio"} == {
+            k: v for k, v in before.items() if k != "quality_audio"
+        }
+        assert client.get("/api/settings").json() == after
+
+    def test_settings_patch_converts_text_values(
+        self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]
+    ) -> None:
+        client, *_ = web_client
+        response = client.patch(
+            "/api/settings",
+            json={"skip_existing": "false", "downloads_concurrent_max": "9", "quality_video": "1080"},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["skip_existing"] is False
+        assert body["downloads_concurrent_max"] == 5  # clamped to 1..5
+        assert body["quality_video"] == "1080"
+
+    @pytest.mark.parametrize(
+        ("patch_body", "status"),
+        [
+            ({}, 400),
+            ({"quality_audio": "NOPE"}, 400),
+            ({"active_engine": "other"}, 400),
+            ({"not_a_setting": 1}, 422),
+            ({"skip_existing": "maybe"}, 422),
+        ],
+    )
+    def test_settings_patch_rejects_bad_input(
+        self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any], patch_body: dict, status: int
+    ) -> None:
+        client, *_ = web_client
+        before = client.get("/api/settings").json()
+        response = client.patch("/api/settings", json=patch_body)
+        assert response.status_code == status
+        assert client.get("/api/settings").json() == before
 
 
 class TestActivityLogs:
