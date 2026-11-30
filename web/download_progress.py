@@ -24,7 +24,9 @@ class AlbumProgress:
         self._emit_cb = emit
         self._min_interval_sec = min_interval_sec
         self._lock = threading.Lock()
-        self._last_emit = 0.0
+        # -inf, not 0.0: time.monotonic() can be below min_interval_sec right after boot,
+        # which would throttle the very first update.
+        self._last_emit = float("-inf")
         self.total = 0
         self.done = 0
         self._inflight: dict[int, float] = {}

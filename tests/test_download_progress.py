@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import pytest
+
+from web import download_progress
 from web.download_progress import AlbumProgress
 
 
@@ -51,4 +54,12 @@ def test_byte_updates_are_throttled_for_a_single_track() -> None:
     progress = AlbumProgress(seen.append, min_interval_sec=60)
     progress.chunk(1, 10)
     progress.chunk(1, 80)
+    assert seen == [10.0]
+
+
+def test_first_update_is_sent_right_after_boot(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(download_progress.time, "monotonic", lambda: 5.0)
+    seen: list[float] = []
+    progress = AlbumProgress(seen.append, min_interval_sec=60)
+    progress.chunk(1, 10)
     assert seen == [10.0]

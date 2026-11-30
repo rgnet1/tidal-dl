@@ -8,6 +8,7 @@ Command-line client: send a TIDAL link to the server from any computer on your n
 - New CLI release workflow (`.github/workflows/cli-release.yml`): a `v*` tag runs the tests, builds the wheel and sdist, and publishes a release on GitHub or Forgejo. The README explains how to install the CLI with uv or pipx.
 - Dependencies updated to their latest releases, with no known vulnerabilities (pip-audit). Notable bumps: typer 0.29, pycryptodome 4.6, pydantic 2.14, requests 2.34, PySide6 6.12; in the Docker image, fastapi 0.165 and uvicorn 0.55. The pre-commit hooks were updated (ruff 0.17, pre-commit-hooks 6.0).
 - Fixed a `.gitignore` rule that kept tiddl's `cli/commands/download/` source out of the repo.
+- Fixed the first download-progress update being dropped on a machine booted less than a few seconds before (seen on fresh CI runners).
 
 # v2.2.1
 
