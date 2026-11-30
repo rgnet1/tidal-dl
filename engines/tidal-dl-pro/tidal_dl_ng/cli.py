@@ -34,8 +34,21 @@ from tidal_dl_ng.helper.tidal import (
 )
 from tidal_dl_ng.helper.wrapper import LoggerWrapped
 from tidal_dl_ng.model.cfg import HelpSettings
+from tidal_dl_ng.remote import (
+    DEFAULT_SERVER,
+    ENV_SERVER,
+    RemoteDownloadError,
+    check_server,
+    load_saved_server,
+    save_server,
+    send_url,
+)
 
-app = typer.Typer(context_settings={"help_option_names": ["-h", "--help"]}, add_completion=False)
+app = typer.Typer(
+    context_settings={"help_option_names": ["-h", "--help"]},
+    add_completion=False,
+    help="TIDAL downloader. Use --url to send a link to a Tidal DL Pro server on your network.",
+)
 app_dl_fav = typer.Typer(
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=True,
@@ -57,18 +70,69 @@ def version_callback(value: bool):
         raise typer.Exit()
 
 
-@app.callback()
+@app.callback(invoke_without_command=True)
 def callback_app(
     ctx: typer.Context,
     version: Annotated[bool | None, typer.Option("--version", "-v", callback=version_callback, is_eager=True)] = None,
+    url: Annotated[
+        str | None,
+        typer.Option(
+            "--url",
+            "-u",
+            help="TIDAL URL to download on a Tidal DL Pro server, using the server's login and settings.",
+        ),
+    ] = None,
+    server: Annotated[
+        str | None,
+        typer.Option(
+            "--server",
+            envvar=ENV_SERVER,
+            help="Tidal DL Pro server for --url. Defaults to the one saved by `tidal-dl-ng setup`.",
+        ),
+    ] = None,
 ):
-    """App callback to initialize context and handle version option.
+    """App callback to initialize context and handle the version and remote URL options.
 
     Args:
         ctx (typer.Context): Typer context object.
         version (bool | None, optional): Version flag. Defaults to None.
+        url (str | None, optional): TIDAL URL to send to the server. Defaults to None.
+        server (str | None, optional): Server base URL for ``url``. Defaults to None.
+
+    Raises:
+        typer.Exit: After handling ``url``, or with code 1 when the server refuses it.
     """
     ctx.obj = {"tidal": None}
+
+    if url:
+        _send_url_to_server(url, server)
+
+        raise typer.Exit()
+
+    if ctx.invoked_subcommand is None:
+        print(ctx.get_help())
+
+        raise typer.Exit()
+
+
+def _send_url_to_server(url: str, server: str | None) -> None:
+    """Send a TIDAL URL to the server and print what it queued.
+
+    Args:
+        url (str): TIDAL URL.
+        server (str | None): Server base URL, or None for the default.
+
+    Raises:
+        typer.Exit: With code 1 when the server is unreachable or refuses the URL.
+    """
+    try:
+        result = send_url(url, server)
+    except RemoteDownloadError as e:
+        print(f"Error: {e}", file=sys.stderr)
+
+        raise typer.Exit(code=1) from e
+
+    print(f"Queued {result['media_type']} \"{result['title']}\" (queue size: {result['queue_size']}).")
 
 
 def _handle_track_or_video(
@@ -275,6 +339,49 @@ def _download(ctx: typer.Context, urls: list[str], try_login: bool = True) -> bo
             progress.stop()
 
     return True
+
+
+@app.command(
+    name="setup",
+    help="Save the Tidal DL Pro server that --url sends links to (stored in ~/.tidal-dl-ng/config.json).",
+)
+def setup(
+    server: Annotated[
+        str | None,
+        typer.Argument(help="Server address, e.g. 192.168.1.10:8001. Asked for when omitted."),
+    ] = None,
+    no_check: Annotated[bool, typer.Option("--no-check", help="Save without contacting the server.")] = False,
+) -> None:
+    """Save the Tidal DL Pro server that --url sends links to.
+
+    Args:
+        server (str | None, optional): Server address. Prompted for when None. Defaults to None.
+        no_check (bool, optional): Skip the reachability check. Defaults to False.
+
+    Raises:
+        typer.Exit: With code 1 when the saved server cannot be reached.
+    """
+    if server is None:
+        server = typer.prompt("Tidal DL Pro server address", default=load_saved_server() or DEFAULT_SERVER)
+
+    path_config = save_server(server)
+    server_saved = load_saved_server() or server
+    print(f"Saved server {server_saved} to {path_config}")
+
+    if no_check:
+        return
+
+    try:
+        status = check_server(server_saved)
+    except RemoteDownloadError as e:
+        print(f"Warning: {e}. The address is saved; fix it with `tidal-dl-ng setup`.", file=sys.stderr)
+
+        raise typer.Exit(code=1) from e
+
+    login_state = (
+        "logged in to TIDAL" if status.get("authenticated") else "NOT logged in to TIDAL (log in from the web UI)"
+    )
+    print(f"Server is reachable and {login_state}.")
 
 
 @app.command(name="cfg")

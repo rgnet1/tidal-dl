@@ -1,0 +1,75 @@
+name: CLI Release
+
+# Builds the tidal-dl-ng CLI (wheel + sdist), runs the tests, and publishes a
+# release with both files attached.
+#
+# - Push a tag like v2.3.0 to build, test and publish.
+# - Run it by hand (workflow_dispatch) to build and test only; nothing is published.
+#
+# Works on GitHub Actions and Forgejo Actions. Forgejo reads .github/workflows
+# when the repo has no .forgejo/workflows. On Forgejo:
+#   - the runner needs a label named ubuntu-24.04 (or change runs-on below);
+#   - "uses: actions/checkout" resolves through the instance's DEFAULT_ACTIONS_URL;
+#   - if the automatic token cannot create releases, add a RELEASE_TOKEN secret.
+# Publishing goes through scripts/publish_release.py, which calls whichever API
+# the run is on, so no GitHub-only actions or the gh CLI are needed.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python and Poetry
+        run: |
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet "poetry>=2.0,<3"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+
+      - name: Check the tag matches the project version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version="$(poetry version --short)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match pyproject.toml version $version" >&2
+            exit 1
+          fi
+
+      - name: Install and test
+        run: |
+          poetry install --no-interaction --with dev
+          poetry run pytest -q
+
+      - name: Build wheel and sdist
+        run: poetry build
+
+      - name: Smoke-test the wheel in a clean venv
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/pip" install --quiet dist/*.whl
+          "$RUNNER_TEMP/smoke/bin/tidal-dl-ng" --version
+          TIDAL_DL_NG_HOME="$RUNNER_TEMP/smoke-cfg" "$RUNNER_TEMP/smoke/bin/tidal-dl-ng" setup 127.0.0.1:8001 --no-check
+
+      - name: Keep build files (GitHub only)
+        if: github.server_url == 'https://github.com'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tidal-dl-ng-cli
+          path: dist/*
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: python3 scripts/publish_release.py "$GITHUB_REF_NAME" dist

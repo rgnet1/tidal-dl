@@ -15,6 +15,7 @@
 - **Download queue** with live progress over WebSocket
 - **Settings** for download engine, audio/video quality, lyrics, and FLAC extraction
 - **Dark / light mode**
+- **Command-line client** — `tidal-dl-ng --url <link>` sends a TIDAL link to the server from any computer on your network
 
 ## Quick start (Docker Hub)
 
@@ -145,8 +146,64 @@ Interactive docs: **http://localhost:8001/docs**
 | `GET` | `/api/library/lists` | Playlists, mixes, favorites |
 | `POST` | `/api/download/add` | Queue items |
 | `POST` | `/api/download/start` | Start the queue |
+| `POST` | `/api/download/url` | Queue a TIDAL URL and start downloading (`{"url": "..."}`) |
 | `GET`/`PUT` | `/api/settings` | Read or update settings |
 | WebSocket | `/ws` | Live download progress |
+
+## Command-line client
+
+`tidal-dl-ng` sends TIDAL links from any computer on your network to the running server. The server downloads them with its own TIDAL login and the settings saved in the web UI, just as if you had queued them there. The client needs no TIDAL login.
+
+### Install the CLI
+
+You need Python 3.12 or 3.13. Each [release](https://github.com/rgnet1/tidal-dl/releases) attaches a wheel (`.whl`). Install it with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/), which keep the CLI in its own environment:
+
+```bash
+# uv (downloads Python 3.13 for the tool if you don't have it)
+uv tool install --python 3.13 https://github.com/rgnet1/tidal-dl/releases/download/v2.3.0/tidal_dl_ng-2.3.0-py3-none-any.whl
+
+# or pipx
+pipx install --python python3.13 https://github.com/rgnet1/tidal-dl/releases/download/v2.3.0/tidal_dl_ng-2.3.0-py3-none-any.whl
+
+# or the latest code on master, straight from git
+uv tool install --python 3.13 git+https://github.com/rgnet1/tidal-dl.git
+```
+
+Replace `v2.3.0` and `2.3.0` with the release you want. To upgrade, run the same command for the newer release with `--force` (uv) or `pipx install --force`. On a Forgejo mirror, the wheel URL has the same shape: `https://<forgejo-host>/<owner>/tidal-dl/releases/download/v2.3.0/tidal_dl_ng-2.3.0-py3-none-any.whl`.
+
+Check it installed:
+
+```bash
+tidal-dl-ng --version
+```
+
+### Point it at your server (once)
+
+```bash
+tidal-dl-ng setup 192.168.1.10:8001     # or run `tidal-dl-ng setup` and type the address when asked
+```
+
+This saves the address in `~/.tidal-dl-ng/config.json`, then checks that the server answers and is logged in to TIDAL. If the server can't be reached it still saves the address but exits with code 1. Add `--no-check` to save without contacting it. Scripts and AI agents can run the one-line form directly, without editing any files.
+
+### Download a link
+
+```bash
+tidal-dl-ng --url https://tidal.com/browse/album/251380836
+# Queued album "<title>" (queue size: 1).
+```
+
+Track, album, playlist, mix, video and artist links all work. Watch progress in the web UI.
+
+The server address comes from, in order: `--server http://host:port`, the `TIDAL_DL_SERVER` environment variable, the address saved by `setup`, and finally `http://localhost:8001`.
+
+Without the CLI, `curl` does the same:
+
+```bash
+curl -X POST http://192.168.1.10:8001/api/download/url -H 'Content-Type: application/json' \
+  -d '{"url": "https://tidal.com/browse/track/12345"}'
+```
+
+The endpoint has no authentication, so keep the server on your home network.
 
 ## Troubleshooting
 
@@ -193,6 +250,16 @@ cd tidal-dl
 mkdir -p config downloads
 docker compose -f docker-compose.build.yml up -d --build
 ```
+
+### Releasing the CLI
+
+Pushing a `v*` tag runs `.github/workflows/cli-release.yml`. It checks the tag matches the version in `pyproject.toml`, runs the tests, builds the wheel and sdist, smoke-tests the wheel, and publishes a release with both files attached. The release notes come from the matching `# vX.Y.Z` section of `CHANGELOG.md`.
+
+```bash
+git tag v2.3.0 && git push origin v2.3.0
+```
+
+Running the workflow by hand from the Actions tab builds and tests without publishing. The same workflow runs on Forgejo Actions, which reads `.github/workflows/` when the repo has no `.forgejo/workflows/`. It needs a runner with the `ubuntu-24.04` label, and if the automatic token can't create releases, a `RELEASE_TOKEN` secret.
 
 ## Disclaimer
 

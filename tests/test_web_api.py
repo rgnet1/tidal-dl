@@ -234,6 +234,40 @@ class TestDownloadQueue:
         )
         assert response.status_code == 400
 
+    def test_download_url_queues_and_starts(self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]) -> None:
+        client, fake_tdlng, _, _ = web_client
+        fake_tdlng.authenticated = True
+        fake_tdlng.resolve_map = {"77": {"id": "77", "title": "Some Album", "type": "Album"}}
+        response = client.post("/api/download/url", json={"url": "https://tidal.com/browse/album/77/u"})
+        assert response.status_code == 200
+        assert response.json() == {"media_type": "album", "media_id": "77", "title": "Some Album", "queue_size": 1}
+
+        deadline = time.time() + 5.0
+        while time.time() < deadline and not fake_tdlng.download_calls:
+            time.sleep(0.05)
+        assert fake_tdlng.download_calls[0]["title"] == "Some Album"
+
+    def test_download_url_rejects_non_tidal_url(
+        self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]
+    ) -> None:
+        client, fake_tdlng, _, main = web_client
+        fake_tdlng.authenticated = True
+        response = client.post("/api/download/url", json={"url": "https://example.com/track/1"})
+        assert response.status_code == 400
+        assert main.download_queue == []
+
+    def test_download_url_unknown_media(self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]) -> None:
+        client, fake_tdlng, _, _ = web_client
+        fake_tdlng.authenticated = True
+        response = client.post("/api/download/url", json={"url": "https://listen.tidal.com/track/999"})
+        assert response.status_code == 404
+
+    def test_download_url_requires_auth(self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]) -> None:
+        client, fake_tdlng, _, _ = web_client
+        fake_tdlng.authenticated = False
+        response = client.post("/api/download/url", json={"url": "https://tidal.com/track/1"})
+        assert response.status_code == 401
+
     def test_download_queue_get_and_clear(self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]) -> None:
         client, fake_tdlng, _, main = web_client
         fake_tdlng.authenticated = True

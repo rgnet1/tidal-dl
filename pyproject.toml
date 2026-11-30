@@ -1,7 +1,7 @@
 [project]
 name = "tidal-dl-ng"
 authors = [{ name = "test", email = "<sample@gmail.com>" }]
-version = "2.2.1"
+version = "2.3.0"
 description = "Tidal DL Pro — TIDAL media downloader (web UI and CLI)."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -34,23 +34,23 @@ packages = [
 ]
 
 [tool.poetry.dependencies]
-requests = "^2.33.0"
-pydantic = "^2.12"
-requests-cache = "^1.2"
-mutagen = "^1.47.0"
+requests = "^2.34.2"
+pydantic = "^2.14"
+requests-cache = "^1.3"
+mutagen = "^1.48.1"
 dataclasses-json = "^0.6.7"
 pathvalidate = "^3.3.1"
 m3u8 = "^6.0.0"
 coloredlogs = "^15.0.1"
-pyside6 = { version = "6.10.0", optional = true }
-pyqtdarktheme-fork = { version = "^2.3.4", optional = true }
+pyside6 = { version = "6.12.0", optional = true }
+pyqtdarktheme-fork = { version = "^2.3.6", optional = true }
 rich = "^15.0.0"
 toml = "^0.10.2"
-typer = "^0.26.0"
+typer = "^0.29.3"
 tidalapi = "^0.8.11"
 python-ffmpeg = "^2.0.12"
-pycryptodome = "^3.23.0"
-ansi2html = "^1.9.2"
+pycryptodome = "^4.6.0"
+ansi2html = "^1.9.5"
 
 [project.optional-dependencies]
 gui = ["pyside6", "pyqtdarktheme-fork"]
@@ -59,35 +59,35 @@ gui = ["pyside6", "pyqtdarktheme-fork"]
 optional = true
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^9.0.3"
-fastapi = "^0.139.0"
-starlette = ">=1.3.1"
-anyio = ">=4.14.2"
-httpx = "^0.28.0"
-deptry = "^0.24.0"
-pyright = "^1.1.398"
-pre-commit = "^4.5.0"
-tox = "^4.32.0"
-pyupgrade = "^3.21.2"
-bandit = "^1.9.2"
+pytest = "^9.2.0"
+fastapi = "^0.165.0"
+starlette = ">=1.10.0"
+anyio = ">=4.16.0"
+httpx = "^0.29.0"
+deptry = "^0.25.1"
+pyright = "^1.1.414"
+pre-commit = "^4.7.0"
+tox = "^4.67.17"
+pyupgrade = "^3.22.0"
+bandit = "^1.9.4"
 darglint = "^1.8.1"
-isort = { extras = ["colors"], version = "^7.0.0" }
-mypy-extensions = "^1.1.0"
+isort = { extras = ["colors"], version = "^9.0.2" }
+mypy-extensions = "^1.2.0"
 pydocstyle = "^6.3.0"
-pylint = "^4.0.4"
-pytest-cov = "^7.0.0"
-black = "^26.3.1"
-nuitka = "2.8.4"
+pylint = "^4.1.5"
+pytest-cov = "^7.1.0"
+black = "^26.10.1"
+nuitka = "4.4"
 
 [tool.poetry.group.docs]
 optional = true
 
 [tool.poetry.group.docs.dependencies]
 mkdocs = "^1.6.1"
-mkdocs-material = "^9.7.7"
-pymdown-extensions = "11.0.2"
-mkdocstrings = { extras = ["python"], version = "^0.27.0" }
-griffe = "^1.5.1"
+mkdocs-material = "^9.8.2"
+pymdown-extensions = "^13.1.2"
+mkdocstrings = { extras = ["python"], version = "^1.0.8" }
+griffe = "^2.4.1"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
@@ -122,6 +122,8 @@ commands =
 target-version = "py312"
 line-length = 120
 fix = true
+
+[tool.ruff.lint]
 # Overview: https://docs.astral.sh/ruff/rules/
 select = [
   # flake8-2020
@@ -168,7 +170,11 @@ ignore = [
   "RUF013",
 ]
 
-[tool.ruff.per-file-ignores]
+[tool.ruff.lint.isort]
+# Packages live under engines/, so ruff cannot find them on its own.
+known-first-party = ["engines", "tidal_dl_ng", "tiddl", "web"]
+
+[tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S106", "TRY003"]
 "engines/tidal-dl-pro/tidal_dl_ng/cli.py" = ["UP007"]
 "web/flac_output.py" = ["S603"]
@@ -176,6 +182,8 @@ ignore = [
 # so the segment timeline stays readable. ElementTree does not resolve external entities.
 "engines/dash.py" = ["TRY003", "C901", "S314"]
 "engines/track_manifest.py" = ["TRY003", "C901"]
+# Remote client errors carry the server reply so the CLI can print it.
+"engines/tidal-dl-pro/tidal_dl_ng/remote.py" = ["TRY003"]
 
 [tool.black]
 # https://github.com/psf/black

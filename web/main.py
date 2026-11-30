@@ -18,6 +18,7 @@ from engines.tidal_dl import TiddlEngine
 from engines.tidal_dl_pro import TdlngEngine, reload_tidal_clients
 from tidal_dl_ng.constants import QualityVideo
 from web import event_log, unified_state
+from web.tidal_link import parse_tidal_link
 
 logging.basicConfig(
     level=logging.INFO,
@@ -214,6 +215,10 @@ class DownloadAddPayload(BaseModel):
     engine: str | None = None
 
 
+class DownloadUrlPayload(BaseModel):
+    url: str
+
+
 class SettingsPayload(BaseModel):
     download_base_path: str
     quality_audio: str
@@ -342,20 +347,30 @@ def library_items(list_id: str):
         raise HTTPException(502, "Failed to load library items")
 
 
-@app.post("/api/download/add")
-def download_add(data: DownloadAddPayload):
-    global download_queue
+def _queue_media(media_ids: list[str], media_type: str, engine: str | None) -> int:
+    """Resolve media ids with an engine and append them to the download queue.
+
+    Args:
+        media_ids (list[str]): TIDAL ids to queue.
+        media_type (str): Media type such as ``track`` or ``album``.
+        engine (str | None): Engine name, or None for the active engine.
+
+    Returns:
+        int: Number of ids that resolved and were queued.
+
+    Raises:
+        HTTPException: 401 when not authenticated, 400 for an unknown engine.
+    """
     eng = get_engine()
     if not eng.is_authenticated():
         raise HTTPException(401, "Not authenticated")
-    engine_name = (data.engine or get_active_engine_name()).strip().lower()
+    engine_name = (engine or get_active_engine_name()).strip().lower()
     if engine_name not in ENGINES:
         raise HTTPException(400, f"Unknown engine: {engine_name}")
     use_eng = ENGINES[engine_name]
-    ids = [m.strip() for m in data.media_id.split(",") if m.strip()]
     added = 0
-    for mid in ids:
-        resolved = use_eng.resolve_media(mid, data.media_type)
+    for mid in media_ids:
+        resolved = use_eng.resolve_media(mid, media_type)
         if resolved:
             download_queue.append(
                 {
@@ -369,7 +384,48 @@ def download_add(data: DownloadAddPayload):
                 }
             )
             added += 1
+    return added
+
+
+@app.post("/api/download/add")
+def download_add(data: DownloadAddPayload):
+    ids = [m.strip() for m in data.media_id.split(",") if m.strip()]
+    added = _queue_media(ids, data.media_type, data.engine)
     return {"added": added, "queue_size": len(download_queue)}
+
+
+@app.post("/api/download/url")
+def download_url(data: DownloadUrlPayload) -> dict[str, Any]:
+    """Queue a TIDAL share link and start downloading it, like the web UI would.
+
+    Used by ``tidal-dl-ng --url``. Uses the server's saved settings and engine.
+
+    Args:
+        data (DownloadUrlPayload): Body with the TIDAL URL.
+
+    Returns:
+        dict[str, Any]: The parsed media type and id, the queued title, and the queue size.
+
+    Raises:
+        HTTPException: 400 for a link that is not a TIDAL media URL, 404 when TIDAL
+            does not know the id, 401 when the server is not logged in.
+    """
+    link = parse_tidal_link(data.url)
+    if link is None:
+        raise HTTPException(400, f"Not a TIDAL media URL: {data.url}")
+    media_type, media_id = link
+    added = _queue_media([media_id], media_type, None)
+    if not added:
+        raise HTTPException(404, f"TIDAL {media_type} {media_id} not found")
+    title = str(download_queue[-1]["title"])
+    logger.info("Queued %s %s (%s) from URL", media_type, media_id, title)
+    download_start()
+    return {
+        "media_type": media_type,
+        "media_id": media_id,
+        "title": title,
+        "queue_size": len(download_queue),
+    }
 
 
 @app.get("/api/download/queue")

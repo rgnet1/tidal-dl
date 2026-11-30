@@ -171,5 +171,5 @@ cython_debug/
 
 # Custom
 
-download/
+/download/
 scripts/novnc/

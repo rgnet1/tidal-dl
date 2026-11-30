@@ -98,6 +98,17 @@ Path param **`list_id`**: playlist id, mix id, album id (numeric string), or fav
 
 Queue entry shape: `id`, `title`, `type`, `status` (`waiting` | `downloading` | `finished` | `failed`), `progress` (0–100 or `-1` on failure), `error` (string or null), `engine`.
 
+### `POST /api/download/url`
+
+**Body:** `{ "url": string }` — a TIDAL track, album, playlist, mix, video, or artist link.
+
+Parses the link, queues it with the active engine, and starts the queue. This is the one-call way to download a link. The `tidal-dl-ng --url` CLI uses it (after `tidal-dl-ng setup <host:port>`).
+
+**200** — `{ "media_type": string, "media_id": string, "title": string, "queue_size": int }`  
+**400** — not a TIDAL media URL  
+**401** — not authenticated  
+**404** — TIDAL does not know the id
+
 ### `GET /api/download/queue`
 
 **200** — `{ "queue": [ ... ] }`

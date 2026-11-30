@@ -22,15 +22,15 @@ WORKDIR /app
 # treats [standard] as a glob pattern and pip installs plain uvicorn, leaving
 # the WebSocket implementation (websockets/wsproto/httptools/uvloop) missing.
 RUN pip install \
-    "fastapi==0.139.*" \
-    "starlette>=1.3.1" \
-    "anyio>=4.14.2" \
-    "uvicorn[standard]==0.34.*" \
-    "websockets>=12" \
-    "wsproto>=1.2" \
-    "pydantic>=2.12,<3" \
-    "requests-cache>=1.2,<2" \
-    "tomli-w>=1.0.0"
+    "fastapi==0.165.*" \
+    "starlette>=1.10.0" \
+    "anyio>=4.16.0" \
+    "uvicorn[standard]==0.55.*" \
+    "websockets>=17" \
+    "wsproto>=1.3.2" \
+    "pydantic>=2.14,<3" \
+    "requests-cache>=1.3,<2" \
+    "tomli-w>=1.2.0"
 
 COPY pyproject.toml poetry.lock README.md LICENSE /app/
 COPY engines/ /app/engines/
