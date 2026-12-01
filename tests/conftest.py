@@ -103,6 +103,7 @@ class FakeEngine(Engine):
         self.library_items_response: dict[str, Any] = {"items": []}
         self.resolve_map: dict[str, dict[str, Any]] = {}
         self.download_calls: list[dict[str, Any]] = []
+        self.lyrics_calls: list[dict[str, Any]] = []
         self.logout_called = False
 
     def is_authenticated(self) -> bool:
@@ -137,6 +138,12 @@ class FakeEngine(Engine):
 
     def resolve_media(self, media_id: str, media_type: str) -> dict[str, Any] | None:
         return self.resolve_map.get(media_id)
+
+    def download_lyrics_entry(self, entry: dict[str, Any], abort: Any) -> None:
+        self.lyrics_calls.append(entry)
+        entry["status"] = "finished"
+        entry["progress"] = 100
+        entry["lyrics_summary"] = "lyrics saved for 1 of 1 track"
 
     def download_entry(self, entry: dict[str, Any], abort: Any) -> None:
         self.download_calls.append(entry)

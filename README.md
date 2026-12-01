@@ -14,6 +14,7 @@
 - **Your TIDAL library** — playlists, mixes, and favorites in the sidebar
 - **Download queue** with live progress over WebSocket
 - **Settings** for download engine, audio/video quality, lyrics, and FLAC extraction
+- **Lyrics only** — save just the `.lrc` lyrics files, without audio, for tracks that have lyrics
 - **Dark / light mode**
 - **Command-line client** — `tidal-dl-ng --url <link>` sends a TIDAL link to the server from any computer on your network
 
@@ -133,6 +134,7 @@ Open the gear icon (top-right):
 - **Video quality** — 360p–1080p
 - **Skip existing**, **download delay**, and concurrency
 - **Metadata** — embed lyrics, save `.lrc` files, FLAC extraction (FFmpeg is bundled in the image)
+- **Lyrics only (.lrc, no audio)** — queued items save only their `.lrc` files, where the audio would go. Tracks without lyrics on TIDAL are skipped, and the queue shows how many were saved.
 
 ## API
 
@@ -146,7 +148,7 @@ Interactive docs: **http://localhost:8001/docs**
 | `GET` | `/api/library/lists` | Playlists, mixes, favorites |
 | `POST` | `/api/download/add` | Queue items |
 | `POST` | `/api/download/start` | Start the queue |
-| `POST` | `/api/download/url` | Queue a TIDAL URL and start downloading (`{"url": "..."}`) |
+| `POST` | `/api/download/url` | Queue a TIDAL URL and start downloading (`{"url": "...", "lyrics_only": true}`; `lyrics_only` is optional) |
 | `GET`/`PUT` | `/api/settings` | Read or update settings |
 | `PATCH` | `/api/settings` | Change only the settings given, e.g. `{"quality_audio": "LOSSLESS"}` |
 | WebSocket | `/ws` | Live download progress |
@@ -194,6 +196,15 @@ tidal-dl-ng --url https://tidal.com/browse/album/251380836
 ```
 
 Track, album, playlist, mix, video and artist links all work. Watch progress in the web UI.
+
+To save only the lyrics, add `--lyrics-only`. Each `.lrc` file goes where the audio file would go, so it lines up with audio you already have or download later. No audio is downloaded, and tracks without lyrics on TIDAL are skipped:
+
+```bash
+tidal-dl-ng --url https://tidal.com/browse/album/251380836 --lyrics-only
+# Queued lyrics for album "<title>" (queue size: 1).
+```
+
+Without the flag, the server's **Lyrics only** setting decides; `--with-audio` forces a normal download when that setting is on.
 
 The server address comes from, in order: `--server http://host:port`, the `TIDAL_DL_SERVER` environment variable, the address saved by `setup`, and finally `http://localhost:8001`.
 

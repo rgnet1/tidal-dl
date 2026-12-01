@@ -1,3 +1,12 @@
+# v2.5.0
+
+Lyrics-only downloads.
+
+- New **Lyrics only (.lrc, no audio)** setting in the web UI. Queued items save only their `.lrc` lyrics files, where the audio file would go, so they line up with audio downloaded before or later. Synced lyrics are preferred; tracks without lyrics on TIDAL are skipped, and the queue shows a "Lyrics" badge and how many were saved.
+- `tidal-dl-ng --url <link> --lyrics-only` does the same for one link (`--with-audio` overrides the setting). The setting can also be changed with `tidal-dl-ng remote set lyrics_only true`.
+- `POST /api/download/url` and `POST /api/download/add` take an optional `lyrics_only`; the setting is `lyrics_only` in `/api/settings`.
+- `tidal-dl-ng --server X remote get|set` now uses that server; before, only `remote ... --server X` did.
+
 # v2.4.0
 
 The CLI can update itself and change the server's settings.

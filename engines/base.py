@@ -43,3 +43,17 @@ class Engine(ABC):
     @abstractmethod
     def download_entry(self, entry: dict[str, Any], abort: Callable[[], bool]) -> None:
         """Mutate entry status/progress/error and emit websocket events via inject."""
+
+    def download_lyrics_entry(self, entry: dict[str, Any], abort: Callable[[], bool]) -> None:
+        """Save only the ``.lrc`` lyrics files for a queue entry.
+
+        Engines without a lyrics writer mark the entry failed.
+
+        Args:
+            entry (dict[str, Any]): Queue entry; status, progress and error are updated in place.
+            abort (Callable[[], bool]): Returns True when the queue was stopped.
+        """
+        del abort
+        entry["status"] = "failed"
+        entry["progress"] = -1
+        entry["error"] = f"Lyrics-only downloads are not supported by the {self.name} engine"

@@ -213,10 +213,14 @@ class DownloadAddPayload(BaseModel):
     media_id: str
     media_type: str
     engine: str | None = None
+    # Save only .lrc lyrics files; None uses the lyrics_only setting.
+    lyrics_only: bool | None = None
 
 
 class DownloadUrlPayload(BaseModel):
     url: str
+    # Save only .lrc lyrics files; None uses the lyrics_only setting.
+    lyrics_only: bool | None = None
 
 
 class SettingsPayload(BaseModel):
@@ -228,6 +232,7 @@ class SettingsPayload(BaseModel):
     lyrics_embed: bool
     lyrics_file: bool
     video_download: bool
+    lyrics_only: bool | None = None
     extract_flac: bool
     downloads_concurrent_max: int | None = None
     active_engine: str | None = None
@@ -251,6 +256,7 @@ class SettingsPatch(BaseModel):
     download_delay: bool | None = None
     lyrics_embed: bool | None = None
     lyrics_file: bool | None = None
+    lyrics_only: bool | None = None
     video_download: bool | None = None
     extract_flac: bool | None = None
     downloads_concurrent_max: int | None = None
@@ -371,13 +377,15 @@ def library_items(list_id: str):
         raise HTTPException(502, "Failed to load library items")
 
 
-def _queue_media(media_ids: list[str], media_type: str, engine: str | None) -> int:
+def _queue_media(media_ids: list[str], media_type: str, engine: str | None, lyrics_only: bool | None = None) -> int:
     """Resolve media ids with an engine and append them to the download queue.
 
     Args:
         media_ids (list[str]): TIDAL ids to queue.
         media_type (str): Media type such as ``track`` or ``album``.
         engine (str | None): Engine name, or None for the active engine.
+        lyrics_only (bool | None, optional): Save only ``.lrc`` files for these items. Defaults to None,
+            the ``lyrics_only`` setting.
 
     Returns:
         int: Number of ids that resolved and were queued.
@@ -392,6 +400,8 @@ def _queue_media(media_ids: list[str], media_type: str, engine: str | None) -> i
     if engine_name not in ENGINES:
         raise HTTPException(400, f"Unknown engine: {engine_name}")
     use_eng = ENGINES[engine_name]
+    if lyrics_only is None:
+        lyrics_only = bool(unified_state.load_settings().lyrics_only)
     added = 0
     for mid in media_ids:
         resolved = use_eng.resolve_media(mid, media_type)
@@ -405,6 +415,7 @@ def _queue_media(media_ids: list[str], media_type: str, engine: str | None) -> i
                     "progress": 0,
                     "error": None,
                     "engine": engine_name,
+                    "lyrics_only": lyrics_only,
                 }
             )
             added += 1
@@ -414,7 +425,7 @@ def _queue_media(media_ids: list[str], media_type: str, engine: str | None) -> i
 @app.post("/api/download/add")
 def download_add(data: DownloadAddPayload):
     ids = [m.strip() for m in data.media_id.split(",") if m.strip()]
-    added = _queue_media(ids, data.media_type, data.engine)
+    added = _queue_media(ids, data.media_type, data.engine, data.lyrics_only)
     return {"added": added, "queue_size": len(download_queue)}
 
 
@@ -425,10 +436,12 @@ def download_url(data: DownloadUrlPayload) -> dict[str, Any]:
     Used by ``tidal-dl-ng --url``. Uses the server's saved settings and engine.
 
     Args:
-        data (DownloadUrlPayload): Body with the TIDAL URL.
+        data (DownloadUrlPayload): Body with the TIDAL URL, and ``lyrics_only`` to save only ``.lrc`` files
+            (None uses the server setting).
 
     Returns:
-        dict[str, Any]: The parsed media type and id, the queued title, and the queue size.
+        dict[str, Any]: The parsed media type and id, the queued title, whether it is lyrics-only, and the
+            queue size.
 
     Raises:
         HTTPException: 400 for a link that is not a TIDAL media URL, 404 when TIDAL
@@ -438,7 +451,7 @@ def download_url(data: DownloadUrlPayload) -> dict[str, Any]:
     if link is None:
         raise HTTPException(400, f"Not a TIDAL media URL: {data.url}")
     media_type, media_id = link
-    added = _queue_media([media_id], media_type, None)
+    added = _queue_media([media_id], media_type, None, data.lyrics_only)
     if not added:
         raise HTTPException(404, f"TIDAL {media_type} {media_id} not found")
     title = str(download_queue[-1]["title"])
@@ -448,6 +461,7 @@ def download_url(data: DownloadUrlPayload) -> dict[str, Any]:
         "media_type": media_type,
         "media_id": media_id,
         "title": title,
+        "lyrics_only": bool(download_queue[-1].get("lyrics_only")),
         "queue_size": len(download_queue),
     }
 
@@ -508,6 +522,7 @@ def settings_get():
         "download_delay": bool(s.download_delay),
         "lyrics_embed": bool(s.lyrics_embed),
         "lyrics_file": bool(s.lyrics_file),
+        "lyrics_only": bool(s.lyrics_only),
         "video_download": bool(s.video_download),
         "extract_flac": bool(s.extract_flac),
         "downloads_concurrent_max": int(s.downloads_concurrent_max),
@@ -641,7 +656,10 @@ def _skip_repeat_download(entry: dict[str, Any]) -> None:
 def _download_one_entry(entry: dict[str, Any]) -> None:
     # Match UI: processing uses the engine selected in settings now, not the
     # engine active when the item was queued (TIDAL media ids are shared).
-    name = get_active_engine_name()
+    # Lyrics-only items always use tidal-dl-ng, which has the lyrics writer;
+    # both engines share the TIDAL login.
+    lyrics_only = bool(entry.get("lyrics_only"))
+    name = "tidal-dl-ng" if lyrics_only else get_active_engine_name()
     eng = ENGINES.get(name)
     if not eng:
         entry["status"] = "failed"
@@ -671,7 +689,8 @@ def _download_one_entry(entry: dict[str, Any]) -> None:
             }
         )
         return
-    media_id = str(entry.get("id") or "")
+    # A lyrics-only pass and an audio download of the same id are separate jobs.
+    media_id = f"lyrics:{entry['id']}" if lyrics_only and entry.get("id") else str(entry.get("id") or "")
     repeat = False
     with _session_download_lock:
         if media_id and media_id in _session_downloaded_ids:
@@ -682,7 +701,10 @@ def _download_one_entry(entry: dict[str, Any]) -> None:
         _skip_repeat_download(entry)
         return
     try:
-        eng.download_entry(entry, _abort_event.is_set)
+        if lyrics_only:
+            eng.download_lyrics_entry(entry, _abort_event.is_set)
+        else:
+            eng.download_entry(entry, _abort_event.is_set)
         if media_id and str(entry.get("status")) not in {"finished", "done"}:
             with _session_download_lock:
                 _session_downloaded_ids.discard(media_id)

@@ -63,6 +63,24 @@ def test_cli_url_posts_to_server() -> None:
     )
 
 
+def test_cli_url_lyrics_only_flag() -> None:
+    body = {"media_type": "album", "media_id": "7", "title": "Album", "lyrics_only": True, "queue_size": 1}
+    with patch.object(remote.requests, "request", return_value=_response(200, body)) as request:
+        result = runner.invoke(app, ["--url", "https://tidal.com/album/7", "--lyrics-only", "--server", "nas:8001"])
+
+    assert result.exit_code == 0, result.output
+    assert 'Queued lyrics for album "Album"' in result.output
+    assert request.call_args.kwargs["json"] == {"url": "https://tidal.com/album/7", "lyrics_only": True}
+
+
+def test_cli_url_with_audio_overrides_server_setting() -> None:
+    body = {"media_type": "track", "media_id": "1", "title": "Song", "lyrics_only": False, "queue_size": 1}
+    with patch.object(remote.requests, "request", return_value=_response(200, body)) as request:
+        runner.invoke(app, ["--url", "https://tidal.com/track/1", "--with-audio"])
+
+    assert request.call_args.kwargs["json"] == {"url": "https://tidal.com/track/1", "lyrics_only": False}
+
+
 def test_cli_url_reports_server_error() -> None:
     with patch.object(remote.requests, "request", return_value=_response(400, {"detail": "Not a TIDAL media URL"})):
         result = runner.invoke(app, ["--url", "https://example.com"])
@@ -179,3 +197,22 @@ def test_remote_set_reports_validation_error() -> None:
 
     assert result.exit_code == 1
     assert "422: bogus: Extra inputs are not permitted" in result.output
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (["--server", "top:1", "remote", "set", "lyrics_only", "true"], "http://top:1/api/settings"),
+        (["remote", "set", "lyrics_only", "true", "--server", "sub:2"], "http://sub:2/api/settings"),
+        (
+            ["--server", "top:1", "remote", "set", "lyrics_only", "true", "--server", "sub:2"],
+            "http://sub:2/api/settings",
+        ),
+    ],
+)
+def test_remote_uses_top_level_or_own_server(args: list[str], expected: str) -> None:
+    with patch.object(remote.requests, "request", return_value=_response(200, {"lyrics_only": True})) as request:
+        result = runner.invoke(app, args)
+
+    assert result.exit_code == 0, result.output
+    assert request.call_args.args == ("PATCH", expected)

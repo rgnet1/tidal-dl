@@ -99,6 +99,8 @@ class UnifiedSettings(BaseModel):
     download_delay: bool = True
     lyrics_embed: bool = False
     lyrics_file: bool = False
+    # Queue items save only their .lrc lyrics files, no audio (web server only).
+    lyrics_only: bool = False
     video_download: bool = True
     extract_flac: bool = True
     downloads_concurrent_max: int = Field(default=3, ge=1, le=5)

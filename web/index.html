@@ -1291,6 +1291,12 @@
                     :title="item.transcoded ? 'Transcoded from a lossy stream' : (item.delivered_quality || '')"
                     x-text="qualityBadgeLabel(item.delivered_tier)"
                   ></span>
+                  <span
+                    x-show="item.lyrics_only"
+                    class="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+                    title="Only the .lrc lyrics files are saved"
+                    >Lyrics</span
+                  >
                 </div>
                 <div
                   x-show="item.status === 'downloading' || item.status === 'finished'"
@@ -1314,9 +1320,8 @@
                 <p
                   x-show="item.status === 'finished'"
                   class="text-[11px] text-green-400 mt-1"
-                >
-                  Done
-                </p>
+                  x-text="item.lyrics_summary ? 'Done: ' + item.lyrics_summary : 'Done'"
+                ></p>
                 <p
                   x-show="item.status === 'failed'"
                   class="text-[11px] text-red-400 mt-1"
@@ -1662,6 +1667,19 @@
                 class="w-4 h-4 rounded text-brand-600 accent-brand-600"
               />
             </label>
+            <label
+              class="flex items-center justify-between cursor-pointer"
+              title="Save only the .lrc file for each track, where the audio would go. No audio is downloaded, and tracks without lyrics on TIDAL are skipped."
+            >
+              <span class="text-sm text-surface-600 dark:text-surface-300"
+                >Lyrics only (.lrc, no audio)</span
+              >
+              <input
+                type="checkbox"
+                x-model="cfg.lyrics_only"
+                class="w-4 h-4 rounded text-brand-600 accent-brand-600"
+              />
+            </label>
             <label class="flex items-center justify-between cursor-pointer">
               <span class="text-sm text-surface-600 dark:text-surface-300"
                 >Download videos</span
@@ -1798,6 +1816,7 @@
             download_delay: true,
             lyrics_embed: false,
             lyrics_file: false,
+            lyrics_only: false,
             video_download: true,
             extract_flac: true,
             downloads_concurrent_max: 3,

@@ -188,20 +188,27 @@ def _format_detail(detail: object) -> str:
     return str(detail)
 
 
-def send_url(url: str, server: str | None = None) -> dict[str, str | int]:
+def send_url(url: str, server: str | None = None, lyrics_only: bool | None = None) -> dict[str, str | int]:
     """Ask the server to queue a TIDAL URL and start downloading it.
 
     Args:
         url (str): TIDAL track, album, playlist, mix, video or artist URL.
         server (str | None, optional): Server base URL. Defaults to None (see ``server_base_url``).
+        lyrics_only (bool | None, optional): True to save only the ``.lrc`` lyrics files. Defaults to None,
+            which uses the server's ``lyrics_only`` setting.
 
     Returns:
-        dict[str, str | int]: Server reply with ``media_type``, ``media_id``, ``title`` and ``queue_size``.
+        dict[str, str | int]: Server reply with ``media_type``, ``media_id``, ``title``, ``lyrics_only`` and
+            ``queue_size``.
 
     Raises:
         RemoteDownloadError: When the server is unreachable or rejects the URL.
     """
-    return _call_server("POST", "/api/download/url", server, {"url": url})
+    payload: dict[str, object] = {"url": url}
+    if lyrics_only is not None:
+        payload["lyrics_only"] = lyrics_only
+
+    return _call_server("POST", "/api/download/url", server, payload)
 
 
 def get_settings(server: str | None = None) -> dict[str, object]:

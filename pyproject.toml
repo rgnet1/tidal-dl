@@ -1,7 +1,7 @@
 [project]
 name = "tidal-dl-ng"
 authors = [{ name = "test", email = "<sample@gmail.com>" }]
-version = "2.4.0"
+version = "2.5.0"
 description = "Tidal DL Pro — TIDAL media downloader (web UI and CLI)."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -185,6 +185,7 @@ known-first-party = ["engines", "tidal_dl_ng", "tiddl", "web"]
 # Remote client errors carry the server reply so the CLI can print it.
 "engines/tidal-dl-pro/tidal_dl_ng/remote.py" = ["TRY003"]
 "engines/tidal-dl-pro/tidal_dl_ng/self_update.py" = ["TRY003"]
+"engines/tidal-dl-pro/tidal_dl_ng/lyrics_only.py" = ["TRY003"]
 
 [tool.black]
 # https://github.com/psf/black

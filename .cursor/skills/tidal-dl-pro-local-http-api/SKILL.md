@@ -100,11 +100,11 @@ Queue entry shape: `id`, `title`, `type`, `status` (`waiting` | `downloading` | 
 
 ### `POST /api/download/url`
 
-**Body:** `{ "url": string }` — a TIDAL track, album, playlist, mix, video, or artist link.
+**Body:** `{ "url": string, "lyrics_only"?: bool }` — a TIDAL track, album, playlist, mix, video, or artist link. `lyrics_only: true` saves only the `.lrc` lyrics files (no audio; tracks without lyrics are skipped); omitted, the `lyrics_only` setting decides. `POST /api/download/add` takes the same optional `lyrics_only`.
 
 Parses the link, queues it with the active engine, and starts the queue. This is the one-call way to download a link. The `tidal-dl-ng --url` CLI uses it (after `tidal-dl-ng setup <host:port>`).
 
-**200** — `{ "media_type": string, "media_id": string, "title": string, "queue_size": int }`  
+**200** — `{ "media_type": string, "media_id": string, "title": string, "lyrics_only": bool, "queue_size": int }`  
 **400** — not a TIDAL media URL  
 **401** — not authenticated  
 **404** — TIDAL does not know the id

@@ -241,12 +241,63 @@ class TestDownloadQueue:
         fake_tdlng.resolve_map = {"77": {"id": "77", "title": "Some Album", "type": "Album"}}
         response = client.post("/api/download/url", json={"url": "https://tidal.com/browse/album/77/u"})
         assert response.status_code == 200
-        assert response.json() == {"media_type": "album", "media_id": "77", "title": "Some Album", "queue_size": 1}
+        assert response.json() == {
+            "media_type": "album",
+            "media_id": "77",
+            "title": "Some Album",
+            "lyrics_only": False,
+            "queue_size": 1,
+        }
 
         deadline = time.time() + 5.0
         while time.time() < deadline and not fake_tdlng.download_calls:
             time.sleep(0.05)
         assert fake_tdlng.download_calls[0]["title"] == "Some Album"
+
+    def test_download_url_lyrics_only_uses_lyrics_writer(
+        self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]
+    ) -> None:
+        client, fake_tdlng, _, main = web_client
+        fake_tdlng.authenticated = True
+        fake_tdlng.resolve_map = {"5": {"id": "5", "title": "Song", "type": "Track"}}
+        response = client.post("/api/download/url", json={"url": "https://tidal.com/track/5", "lyrics_only": True})
+        assert response.status_code == 200
+        assert response.json()["lyrics_only"] is True
+
+        deadline = time.time() + 5.0
+        while time.time() < deadline and main.download_queue[0]["status"] != "finished":
+            time.sleep(0.05)
+        assert [e["title"] for e in fake_tdlng.lyrics_calls] == ["Song"]
+        assert fake_tdlng.download_calls == []
+        assert main.download_queue[0]["lyrics_summary"] == "lyrics saved for 1 of 1 track"
+
+    def test_lyrics_only_setting_is_default_and_request_can_override(
+        self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]
+    ) -> None:
+        client, fake_tdlng, _, main = web_client
+        fake_tdlng.authenticated = True
+        fake_tdlng.resolve_map = {"5": {"id": "5", "title": "Song", "type": "Track"}}
+        assert client.patch("/api/settings", json={"lyrics_only": True}).json()["lyrics_only"] is True
+
+        client.post("/api/download/add", json={"media_id": "5", "media_type": "track"})
+        client.post("/api/download/add", json={"media_id": "5", "media_type": "track", "lyrics_only": False})
+        assert [e["lyrics_only"] for e in main.download_queue] == [True, False]
+
+    def test_lyrics_only_and_audio_of_same_id_both_run(
+        self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]
+    ) -> None:
+        client, fake_tdlng, _, main = web_client
+        fake_tdlng.authenticated = True
+        fake_tdlng.resolve_map = {"5": {"id": "5", "title": "Song", "type": "Track"}}
+        client.post("/api/download/add", json={"media_id": "5", "media_type": "track", "lyrics_only": True})
+        client.post("/api/download/add", json={"media_id": "5", "media_type": "track"})
+        client.post("/api/download/start")
+
+        deadline = time.time() + 5.0
+        while time.time() < deadline and not (fake_tdlng.lyrics_calls and fake_tdlng.download_calls):
+            time.sleep(0.05)
+        assert len(fake_tdlng.lyrics_calls) == 1
+        assert len(fake_tdlng.download_calls) == 1
 
     def test_download_url_rejects_non_tidal_url(
         self, web_client: tuple[TestClient, FakeEngine, FakeEngine, Any]

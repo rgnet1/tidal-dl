@@ -19,6 +19,7 @@ from tidal_dl_ng.helper.tidal import (
     search_results_all,
     user_media_lists,
 )
+from tidal_dl_ng.lyrics_only import LyricsOnlyDownload
 from web import event_log, unified_state
 from web.audio_quality import effective_quality_enum, summarize_delivery
 from web.download_progress import AlbumProgress
@@ -472,6 +473,74 @@ class TdlngEngine(Engine):
             outcomes=outcomes,
             on_progress=on_progress,
         )
+
+    def download_lyrics_entry(self, entry: dict[str, Any], abort: Callable[[], bool]) -> None:
+        """Save only the ``.lrc`` files for a queue entry; no audio is downloaded.
+
+        Tracks without lyrics on TIDAL are skipped. The entry fails when no track had lyrics.
+
+        Args:
+            entry (dict[str, Any]): Queue entry; status, progress and error are updated in place.
+            abort (Callable[[], bool]): Returns True when the queue was stopped.
+        """
+        title = str(entry["title"])
+        self._broadcast({"type": "download_started", "title": title})
+        event_log.append("info", f"Saving lyrics only: {title}", source="download")
+        try:
+            media_type = _TYPE_TO_MEDIA_TYPE.get(str(entry["type"]).lower(), MediaType.TRACK)
+            media = instantiate_media(self.tidal.session, media_type, str(entry["id"]))
+            if not media:
+                raise RuntimeError("Media not found on TIDAL")
+
+            def on_track_done(done: int, total: int) -> None:
+                entry["progress"] = round(min(99.0, 100.0 * done / max(1, total)), 1)
+                entry["songs_done"] = done
+                entry["songs_total"] = total
+                self._broadcast(
+                    {
+                        "type": "download_progress",
+                        "id": str(entry.get("id", "")),
+                        "title": title,
+                        "progress": entry["progress"],
+                        "songs_done": done,
+                        "songs_total": total,
+                    }
+                )
+
+            result = LyricsOnlyDownload(
+                session=self.tidal.session,
+                settings=self.settings,
+                fn_logger=logger,
+                skip_existing=bool(self.settings.data.skip_existing),
+                abort=abort,
+                on_track_done=on_track_done,
+            ).download(media)
+
+            entry["lyrics_summary"] = result.summary()
+            if result.saved or result.exists:
+                entry["status"] = "finished"
+                entry["progress"] = 100
+                event_log.append("info", f"{title}: {result.summary()}", source="download")
+            else:
+                entry["status"] = "failed"
+                entry["progress"] = -1
+                entry["error"] = "No lyrics available on TIDAL" if result.missing else result.summary()
+                event_log.append("warning", f"{title}: {entry['error']}", source="download")
+        except Exception as e:
+            logger.exception("Lyrics-only download error for %s", title)
+            entry["status"] = "failed"
+            entry["progress"] = -1
+            entry["error"] = str(e)
+            event_log.append("error", f"Failed: {title}: {e}", source="download")
+        finally:
+            self._broadcast(
+                {
+                    "type": f"download_{entry['status']}",
+                    "title": title,
+                    "progress": entry["progress"],
+                    "lyrics_summary": entry.get("lyrics_summary"),
+                }
+            )
 
     def download_entry(self, entry: dict[str, Any], abort: Callable[[], bool]) -> None:
         title = str(entry["title"])

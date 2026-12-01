@@ -114,6 +114,14 @@ def callback_app(
             help="Tidal DL Pro server for --url. Defaults to the one saved by `tidal-dl-ng setup`.",
         ),
     ] = None,
+    lyrics_only: Annotated[
+        bool | None,
+        typer.Option(
+            "--lyrics-only/--with-audio",
+            help="With --url: save only the .lrc lyrics files (tracks without lyrics are skipped), or force a"
+            " normal download. Defaults to the server's lyrics_only setting.",
+        ),
+    ] = None,
 ):
     """App callback to initialize context and handle the version and remote URL options.
 
@@ -122,14 +130,15 @@ def callback_app(
         version (bool | None, optional): Version flag. Defaults to None.
         url (str | None, optional): TIDAL URL to send to the server. Defaults to None.
         server (str | None, optional): Server base URL for ``url``. Defaults to None.
+        lyrics_only (bool | None, optional): Save only lyrics for ``url``. Defaults to None (server setting).
 
     Raises:
         typer.Exit: After handling ``url``, or with code 1 when the server refuses it.
     """
-    ctx.obj = {"tidal": None}
+    ctx.obj = {"tidal": None, "server": server}
 
     if url:
-        _send_url_to_server(url, server)
+        _send_url_to_server(url, server, lyrics_only)
 
         raise typer.Exit()
 
@@ -139,24 +148,26 @@ def callback_app(
         raise typer.Exit()
 
 
-def _send_url_to_server(url: str, server: str | None) -> None:
+def _send_url_to_server(url: str, server: str | None, lyrics_only: bool | None = None) -> None:
     """Send a TIDAL URL to the server and print what it queued.
 
     Args:
         url (str): TIDAL URL.
         server (str | None): Server base URL, or None for the default.
+        lyrics_only (bool | None, optional): Save only lyrics. Defaults to None (server setting).
 
     Raises:
         typer.Exit: With code 1 when the server is unreachable or refuses the URL.
     """
     try:
-        result = send_url(url, server)
+        result = send_url(url, server, lyrics_only)
     except RemoteDownloadError as e:
         print(f"Error: {e}", file=sys.stderr)
 
         raise typer.Exit(code=1) from e
 
-    print(f"Queued {result['media_type']} \"{result['title']}\" (queue size: {result['queue_size']}).")
+    what = "lyrics for " if result.get("lyrics_only") else ""
+    print(f"Queued {what}{result['media_type']} \"{result['title']}\" (queue size: {result['queue_size']}).")
 
 
 def _handle_track_or_video(
@@ -423,14 +434,37 @@ def _format_setting(value: object) -> str:
     return str(value)
 
 
+def _remote_server(ctx: typer.Context, server: str | None) -> str | None:
+    """Pick the server for a ``remote`` command.
+
+    ``tidal-dl-ng --server X remote ...`` and ``tidal-dl-ng remote ... --server X`` both work; the option
+    after ``remote`` wins when both are given.
+
+    Args:
+        ctx (typer.Context): Command context.
+        server (str | None): The command's own ``--server`` (or ``$TIDAL_DL_SERVER``).
+
+    Returns:
+        str | None: Server address, or None for the saved default.
+    """
+    # Compared by name: Typer bundles its own click, so its ParameterSource enum is not click's.
+    source = ctx.get_parameter_source("server")
+    if source is not None and source.name == "COMMANDLINE":
+        return server
+
+    return (ctx.find_root().obj or {}).get("server") or server
+
+
 @app_remote.command(name="get", help="Show all server settings, or the value of one.")
 def remote_get(
+    ctx: typer.Context,
     key: Annotated[str | None, typer.Argument(help="Setting name, e.g. quality_audio. All when omitted.")] = None,
     server: Annotated[str | None, OPTION_SERVER] = None,
 ) -> None:
     """Print the server's settings, or one value.
 
     Args:
+        ctx (typer.Context): Command context.
         key (str | None, optional): Setting to print. Defaults to None (all, one ``key = value`` per line).
         server (str | None, optional): Server base URL. Defaults to None.
 
@@ -438,7 +472,7 @@ def remote_get(
         typer.Exit: With code 1 when the server is unreachable or the key does not exist.
     """
     try:
-        current = get_settings(server)
+        current = get_settings(_remote_server(ctx, server))
     except RemoteDownloadError as e:
         print(f"Error: {e}", file=sys.stderr)
 
@@ -460,6 +494,7 @@ def remote_get(
 
 @app_remote.command(name="set", help="Change one server setting, e.g. `remote set quality_audio LOSSLESS`.")
 def remote_set(
+    ctx: typer.Context,
     key: Annotated[str, typer.Argument(help="Setting name; see `tidal-dl-ng remote get`.")],
     value: Annotated[str, typer.Argument(help="New value. Booleans: true/false. Numbers: 3.")],
     server: Annotated[str | None, OPTION_SERVER] = None,
@@ -467,6 +502,7 @@ def remote_set(
     """Change one setting on the server; the others are left as they are.
 
     Args:
+        ctx (typer.Context): Command context.
         key (str): Setting name.
         value (str): New value; the server converts it to the setting's type.
         server (str | None, optional): Server base URL. Defaults to None.
@@ -475,7 +511,7 @@ def remote_set(
         typer.Exit: With code 1 when the server is unreachable or rejects the key or value.
     """
     try:
-        updated = update_settings({key: value}, server)
+        updated = update_settings({key: value}, _remote_server(ctx, server))
     except RemoteDownloadError as e:
         print(f"Error: {e}", file=sys.stderr)
 
